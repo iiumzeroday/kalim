@@ -69,12 +69,16 @@ input{font:700 18px Nunito,sans-serif;padding:13px 18px;border-radius:99px;borde
 .voucher.on{display:block;animation:rise .6s}
 .voucher b{display:block;font:400 30px Pacifico;color:var(--gold);margin:6px 0}
 .hearts{font-family:Pacifico;color:var(--pink);font-size:20px}
+#snd{position:fixed;top:12px;right:12px;z-index:60;width:48px;height:48px;padding:0;border-radius:50%;background:#ffffff1f;box-shadow:none;display:grid;place-items:center}
+#snd svg{width:24px;height:24px}
+#snd .x{display:none}#snd.off .x{display:inline}#snd.off .w{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <canvas id="sky"></canvas>
 <canvas id="fx"></canvas>
+<button id="snd" aria-label="Turn sound off" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="#fff3f7" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff3f7"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9l5 6M21 9l-5 6"/></svg></button>
 <main>
 
 <!-- 0. Welcome -->
@@ -207,7 +211,7 @@ const C={
   her:"Yum babe",                // her nickname
   full:"Nur Danis",              // her full name
   me:"Kalim", // your name for the signature
-  code:"1220",                   // the secret code (today: Dec 19). Digits are revealed 1 / 2 / 19
+  code:"1220",                   // the secret code (her birthday: Dec 20). Digits are revealed 1 / 2 / 20
   riddle:"I come once a year, I bring cake and cheer, candles and wishes and people who care. Tonight I'm all yours. What am I?",
   answers:["birthday","your birthday","bday","b-day","my birthday"],
   hint:"Starts with B, and it's happening right now.",
@@ -240,6 +244,38 @@ function show(n){step=n;shows.forEach((s,i)=>$(s).classList.toggle('on',i===n));
 function say(id,t){$(id).textContent=t}
 function shake(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
 
+/* sound effects (generated, no music) */
+let ac=null,muted=false;
+try{muted=localStorage.getItem('bdayMuted')==='1'}catch(e){}
+$('snd').classList.toggle('off',muted);$('snd').setAttribute('aria-label',muted?'Turn sound on':'Turn sound off');
+$('snd').addEventListener('click',()=>{muted=!muted;$('snd').classList.toggle('off',muted);$('snd').setAttribute('aria-label',muted?'Turn sound on':'Turn sound off');try{localStorage.setItem('bdayMuted',muted?'1':'0')}catch(e){}if(!muted)S.pop();else try{synth&&synth.cancel()}catch(e){}});
+function A(){if(muted)return null;try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}}
+function tone(f,at=0,dur=.2,type='sine',vol=.2,to){const c=A();if(!c)return;const t=c.currentTime+at,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(c.destination);o.start(t);o.stop(t+dur+.05)}
+function noise(at=0,dur=.3,vol=.2,freq=1000,ft='bandpass',to){const c=A();if(!c)return;const t=c.currentTime+at,n=Math.floor(c.sampleRate*dur),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const src=c.createBufferSource(),fl=c.createBiquadFilter(),g=c.createGain();src.buffer=b;fl.type=ft;fl.frequency.setValueAtTime(freq,t);if(to)fl.frequency.exponentialRampToValueAtTime(to,t+dur);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*.15);g.gain.exponentialRampToValueAtTime(.0001,t+dur);src.connect(fl).connect(g).connect(c.destination);src.start(t);src.stop(t+dur+.05)}
+const S={
+  pop(){tone(380,0,.12,'sine',.28,1100)},
+  boing(){tone(160,0,.12,'square',.07,520);tone(520,.12,.22,'triangle',.12,200)},
+  wrong(){tone(260,0,.14,'triangle',.18,220);tone(200,.15,.28,'triangle',.18,150)},
+  right(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.08,.3,'triangle',.16))},
+  hint(){[1319,1568,1760].forEach((f,i)=>tone(f,i*.07,.25,'sine',.08))},
+  flip(){noise(0,.07,.18,2600,'bandpass')},
+  match(){tone(1047,0,.16,'sine',.14);tone(1568,.08,.35,'sine',.12)},
+  sparkle(){for(let i=0;i<7;i++)tone(1400+Math.random()*1600,i*.06,.18,'sine',.06)},
+  party(){noise(0,.18,.32,1800,'highpass');tone(300,0,.1,'sine',.2,900);setTimeout(()=>S.sparkle(),120)},
+  unlock(){noise(0,.05,.3,900,'bandpass');tone(140,.06,.18,'square',.08,90);setTimeout(()=>S.right(),250)},
+  blow(){noise(0,.55,.28,1400,'lowpass',300)},
+  tada(){[[523,0],[659,.12],[784,.24],[1047,.4]].forEach(([f,t])=>{tone(f,t,t<.4?.18:.8,'triangle',.16);tone(f*2,t,t<.4?.12:.6,'sine',.05)});setTimeout(()=>S.sparkle(),450)},
+  open(){noise(0,.45,.25,400,'bandpass',3000);tone(300,.05,.4,'sine',.14,1200);setTimeout(()=>S.party(),380)},
+  key(){tone(1700+Math.random()*300,0,.025,'square',.025)}
+};
+
+/* spoken birthday wishes (voice, not singing) */
+const synth=window.speechSynthesis;let voice=null;
+const sweet=['ava (premium)','ava (enhanced)','samantha (enhanced)','aria online','jenny online','ana online','emma online','michelle online','google uk english female','ava','samantha','karen','tessa','moira','zira','female','google us english'];
+function pickVoice(){if(!synth)return;const vs=synth.getVoices().filter(v=>/^en/i.test(v.lang));voice=null;for(const k of sweet){voice=vs.find(v=>v.name.toLowerCase().includes(k));if(voice)break}voice=voice||vs[0]||null}
+if(synth){pickVoice();synth.onvoiceschanged=pickVoice}
+function speak(t,delay=0){if(muted||!synth)return;setTimeout(()=>{if(muted)return;try{synth.cancel();const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.lang=voice?.lang||'en-US';u.rate=.82;u.pitch=1.45;u.volume=1;synth.speak(u)}catch(e){}},delay)}
+
 /* starry sky */
 const sky=$('sky'),sx=sky.getContext('2d');let stars=[];
 function sizeSky(){sky.width=innerWidth;sky.height=innerHeight;stars=Array.from({length:90},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.6+.3,p:Math.random()*6}))}
@@ -257,16 +293,16 @@ function tick(){fc.clearRect(0,0,fx.width,fx.height);bits=bits.filter(b=>b.y<inn
 /* 0. welcome, runaway button */
 const noLines=["Nope, you're ready.","Too slow!","That button is shy.","Just press the pink one.","You can't escape the surprise."];let nc=0;
 function flee(){const b=$('no');b.style.transform=`translate(${(Math.random()-.5)*220}px,${(Math.random()-.5)*120}px)`;say('m0',noLines[nc++%noLines.length])}
-$('no').addEventListener('pointerenter',flee);$('no').addEventListener('click',flee);
-$('go').addEventListener('click',()=>{confetti(60);show(1)});
+$('no').addEventListener('pointerenter',()=>{S.boing();flee()});$('no').addEventListener('click',flee);
+$('go').addEventListener('click',()=>{S.party();speak('Hi, my baby! Let the birthday surprise begin.',300);confetti(60);show(1)});
 
 /* 1. riddle */
 $('riddle').textContent=C.riddle;
 function check1(){const v=$('a1').value.trim().toLowerCase().replace(/[^a-z\- ]/g,'');
-  if(C.answers.includes(v)||v.includes('birthday')){got[0]=C.code[0];say('m1',`Yes! First digit: ${C.code[0]}`);confetti(70);setTimeout(()=>show(2),1600)}
-  else{shake($('a1'));say('m1',"Not quite, try again, Yum babe.")}}
+  if(C.answers.includes(v)||v.includes('birthday')){S.right();got[0]=C.code[0];say('m1',`Yes! First digit: ${C.code[0]}`);confetti(70);setTimeout(()=>show(2),1600)}
+  else{S.wrong();shake($('a1'));say('m1',"Not quite, try again, Yum babe.")}}
 $('b1').addEventListener('click',check1);$('f1').addEventListener('submit',e=>{e.preventDefault();check1()});
-$('h1').addEventListener('click',()=>say('m1',C.hint));
+$('h1').addEventListener('click',()=>{S.hint();say('m1',C.hint)});
 
 /* 2. memory */
 const icons={
@@ -279,45 +315,45 @@ let flip=[],lock=false,pairs=0;
 function buildGrid(){pairs=0;flip=[];const deck=[...Object.keys(icons),...Object.keys(icons)].sort(()=>Math.random()-.5);
   $('grid').innerHTML=deck.map((k,i)=>`<button class="cardm" data-k="${k}" aria-label="Card ${i+1}"><svg viewBox="0 0 24 24">${icons[k]}</svg></button>`).join('');say('m2','')}
 $('grid').addEventListener('click',e=>{const c=e.target.closest('.cardm');if(!c||lock||c.classList.contains('up')||c.classList.contains('done'))return;
-  c.classList.add('up');flip.push(c);if(flip.length<2)return;
+  S.flip();c.classList.add('up');flip.push(c);if(flip.length<2)return;
   const [a,b]=flip;flip=[];
-  if(a.dataset.k===b.dataset.k){a.classList.replace('up','done');b.classList.replace('up','done');pairs++;
-    if(pairs===4){got[1]=C.code[1];say('m2',`All matched! Second digit: ${C.code[1]}`);confetti(70);setTimeout(()=>show(3),1700)}}
-  else{lock=true;setTimeout(()=>{a.classList.remove('up');b.classList.remove('up');lock=false},750)}});
+  if(a.dataset.k===b.dataset.k){a.classList.replace('up','done');b.classList.replace('up','done');pairs++;S.match();
+    if(pairs===4){setTimeout(()=>S.right(),300);got[1]=C.code[1];say('m2',`All matched! Second digit: ${C.code[1]}`);confetti(70);setTimeout(()=>show(3),1700)}}
+  else{lock=true;setTimeout(()=>tone(300,0,.15,'triangle',.1,240),250);setTimeout(()=>{a.classList.remove('up');b.classList.remove('up');lock=false},750)}});
 
 /* 3. quiz */
 function quiz(i){const q=C.quiz[i];$('qt').textContent=`Question ${i+1}`;$('qq').textContent=q.q;say('m3','');
   $('qo').innerHTML=q.o.map((o,j)=>`<button data-j="${j}"></button>`).join('');
   [...$('qo').children].forEach((b,j)=>{b.textContent=q.o[j];b.onclick=()=>{
-    if(q.bad===j){say('m3',"Wrong! Way, way more than that.");b.style.transform=`translateX(${(Math.random()-.5)*160}px)`;b.disabled=true;return}
-    say('m3',q.r);[...$('qo').children].forEach(x=>x.disabled=true);
+    if(q.bad===j){S.boing();say('m3',"Wrong! Way, way more than that.");b.style.transform=`translateX(${(Math.random()-.5)*160}px)`;b.disabled=true;return}
+    S.pop();say('m3',q.r);[...$('qo').children].forEach(x=>x.disabled=true);
     if(i<C.quiz.length-1)setTimeout(()=>quiz(i+1),1300);
-    else{got[2]=C.code.slice(2);setTimeout(()=>{say('m3',`Quiz complete! Last digits: ${C.code.slice(2)}`);confetti(70)},900);setTimeout(()=>show(4),2600)}}})}
+    else{got[2]=C.code.slice(2);setTimeout(()=>{S.right();say('m3',`Quiz complete! Last digits: ${C.code.slice(2)}`);confetti(70)},900);setTimeout(()=>show(4),2600)}}})}
 
 /* 4. lock */
 function drawDigits(){$('dg').innerHTML=[...C.code].map((d,i)=>`<span class="${got.join('')[i]?'got':''}">${got.join('')[i]||'?'}</span>`).join('')}
-function check4(){const v=$('a4').value.replace(/\D/g,'');if(!v){shake($('a4'));say('m4','Type the 4 gold digits in the box first.');return}if(v===C.code){say('m4','Unlocked!');confetti(120);setTimeout(()=>show(5),1300)}else{shake($('a4'));say('m4','Wrong code. Look at the digits again.')}}
+function check4(){const v=$('a4').value.replace(/\D/g,'');if(!v){S.wrong();shake($('a4'));say('m4','Type the 4 gold digits in the box first.');return}if(v===C.code){S.unlock();say('m4','Unlocked!');confetti(120);setTimeout(()=>show(5),1300)}else{S.wrong();shake($('a4'));say('m4','Wrong code. Look at the digits again.')}}
 $('b4').addEventListener('click',check4);$('f4').addEventListener('submit',e=>{e.preventDefault();check4()});
 
 /* 5. cake */
 const CN=5;let lit=CN;
 function buildCandles(){lit=CN;say('m5','');const xs=[90,120,150,180,210];
   $('candles').innerHTML=xs.map((x,i)=>`<rect x="${x-5}" y="50" width="10" height="44" rx="3" fill="${i%2?'#ffd166':'#fff3f7'}"/><path class="flame" data-i="${i}" d="M${x} 22c8 10 8 18 0 24c-8-6-8-14 0-24z" fill="#ffb627" stroke="#ff7a2e" stroke-width="2" style="transform-box:fill-box"/>`).join('')}
-$('cake').addEventListener('click',e=>{const f=e.target.closest('.flame');if(!f||f.classList.contains('out'))return;f.classList.add('out');
+$('cake').addEventListener('click',e=>{const f=e.target.closest('.flame');if(!f||f.classList.contains('out'))return;S.blow();f.classList.add('out');
   const x=+f.getAttribute('d').slice(1).split(' ')[0];const s=document.createElementNS('http://www.w3.org/2000/svg','circle');s.setAttribute('cx',x);s.setAttribute('cy',38);s.setAttribute('r',6);s.setAttribute('fill','#ffffff88');s.classList.add('smoke');s.style.transformBox='fill-box';$('candles').append(s);
   lit--;say('m5',lit?`${lit} to go...`:'Your wish is on its way!');
-  if(!lit){confetti(160);setTimeout(()=>show(6),2000)}});
+  if(!lit){setTimeout(()=>S.tada(),500);speak('Happy birthday, my baby! I hope your wish comes true.',1300);confetti(160);setTimeout(()=>show(6),2000)}});
 
 /* 6. gift */
 let opened=false;
-$('box').addEventListener('click',()=>{if(opened)return;opened=true;$('box').classList.add('open');$('tapgift').textContent='Happy birthday!';confetti(220);
+$('box').addEventListener('click',()=>{if(opened)return;opened=true;S.open();speak(`Happy birthday, ${C.full}! Happy birthday, my baby! I love you so much.`,700);$('box').classList.add('open');$('tapgift').textContent='Happy birthday!';confetti(220);
   setTimeout(()=>{$('after').style.display='block';typeLetter()},900)});
 function typeLetter(){const txt=C.letter.replace('{her}',C.her);const el=$('typed');let i=0;
   const done=()=>{el.textContent=txt;const s=document.createElement('div');s.className='sign';s.textContent='— '+C.me;el.append(s)};
   if(reduce)return done();
-  const t=setInterval(()=>{el.textContent=txt.slice(0,++i);if(i>=txt.length){clearInterval(t);done()}},28)}
+  const t=setInterval(()=>{el.textContent=txt.slice(0,++i);if(i%2&&txt[i-1]!==' '&&txt[i-1]!=='\n')S.key();if(i>=txt.length){clearInterval(t);done()}},28)}
 $('gift').textContent=C.gift;$('giftnote').textContent=C.giftnote;
-$('claim').addEventListener('click',()=>{$('voucher').classList.add('on');$('claim').style.display='none';confetti(200);setTimeout(()=>$('voucher').scrollIntoView({behavior:'smooth',block:'center'}),200)});
+$('claim').addEventListener('click',()=>{S.tada();speak('This gift is all yours, my baby. Happy birthday!',900);$('voucher').classList.add('on');$('claim').style.display='none';confetti(200);setTimeout(()=>$('voucher').scrollIntoView({behavior:'smooth',block:'center'}),200)});
 }
 </script>
 </body>
